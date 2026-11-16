@@ -22,9 +22,10 @@ ARTIFACTS.mkdir(parents=True, exist_ok=True)
 
 def sql(query):
     # -X ignores local psql configuration; ON_ERROR_STOP makes SQL errors fatal.
+    # Pass the URI explicitly: PGDATABASE does not expand URI connection options.
     return subprocess.run(
-        ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", query],
-        env={**os.environ, "PGDATABASE": DSN, "PGCONNECT_TIMEOUT": "5"},
+        ["psql", "--dbname", DSN, "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", query],
+        env={**os.environ, "PGCONNECT_TIMEOUT": "5"},
         capture_output=True,
         text=True,
         timeout=10,
