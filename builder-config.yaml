@@ -1,0 +1,23 @@
+dist:
+  module: github.com/GreptimeTeam/pgcopyexporter/cmd/otelcol-pgcopy
+  name: otelcol-pgcopy
+  description: OpenTelemetry Collector with the PostgreSQL COPY OTLP exporter
+  version: 0.1.0-dev
+  output_path: ./_build
+  use_absolute_replace_paths: true
+
+exporters:
+  - gomod: github.com/GreptimeTeam/pgcopyexporter v0.0.0
+    path: .
+
+receivers:
+  - gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.165.0
+
+processors:
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.165.0
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.165.0
+
+providers:
+  - gomod: go.opentelemetry.io/collector/confmap/provider/envprovider v1.71.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/fileprovider v1.71.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/yamlprovider v1.71.0

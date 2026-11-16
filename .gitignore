@@ -1,0 +1,6 @@
+/_build/
+/.direnv/
+/coverage.out
+*.test
+.env
+.envrc

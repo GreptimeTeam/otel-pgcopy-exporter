@@ -1,0 +1,55 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+  batch:
+    timeout: 1s
+    send_batch_size: 1024
+    send_batch_max_size: 1024
+
+exporters:
+  pgcopy:
+    connection_string: ${env:GREPTIMEDB_PG_DSN}
+    timeout: 30s
+    max_connections: 4
+    max_payload_bytes: 67108864
+    metrics:
+      copy_sql: "COPY FROM STDIN WITH (FORMAT otlp, signal 'metrics')"
+    traces:
+      copy_sql: "COPY otel_traces FROM STDIN WITH (FORMAT otlp, signal 'traces', pipeline_name 'greptime_trace_v2')"
+    logs:
+      copy_sql: "COPY otel_logs FROM STDIN WITH (FORMAT otlp, signal 'logs')"
+    sending_queue:
+      enabled: true
+      num_consumers: 4
+      sizer: bytes
+      queue_size: 33554432
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 5m
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [pgcopy]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [pgcopy]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [pgcopy]
