@@ -197,6 +197,31 @@ GREPTIMEDB_PG_DSN='postgres://localhost:4003/public?sslmode=disable' \
   nix develop -c go test -tags=integration -run TestGreptimeDB -v ./...
 ```
 
+### GitHub CI end-to-end test
+
+The Linux `integration` job pulls the pinned
+`greptime/greptimedb:v1.4.0-nightly-20261116` image on each push/PR, builds the
+custom Collector from `builder-config.yaml` (using
+this checkout's exporter), and runs `tests/e2e.py`. The test sends one metric,
+span, and log through the example Collector's OTLP/HTTP receiver. All three
+pipelines use the configured PostgreSQL COPY commands. It then polls with
+`psql`, asserting one row per destination and checking the stored payloads.
+Collector/server logs, queried rows, and the resolved image metadata are uploaded
+as the `integration-logs` artifact, including on failure.
+
+To reproduce against a **fresh, disposable** GreptimeDB instance with PostgreSQL
+listening on port 4003 (requires Go, make, Python 3, and `psql`):
+
+```sh
+make collector
+GREPTIMEDB_PG_DSN='postgres://localhost:4003/public?sslmode=disable' \
+  python3 tests/e2e.py
+```
+
+The script starts/stops the Collector itself; port 4318 must be free. It retains
+`pgcopy_e2e_gauge`, `otel_traces`, and `otel_logs` for debugging, so use a fresh
+database for each run. Local diagnostics are written to `_build/e2e/`.
+
 The normal test suite requires no external services. It checks configuration and
 secret-safe errors, protobuf payloads for all three signals, size limits, raw
 PostgreSQL COPY exchanges using the real pgx driver against a test wire backend,

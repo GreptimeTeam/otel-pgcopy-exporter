@@ -18,3 +18,45 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix develop -c make check
       - run: nix develop -c make validate
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GREPTIMEDB_PG_DSN: postgres://localhost:4003/public?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Start pinned GreptimeDB nightly
+        run: |
+          mkdir -p _build/e2e
+          docker pull greptime/greptimedb:v1.4.0-nightly-20261116
+          docker image inspect greptime/greptimedb:v1.4.0-nightly-20261116 > _build/e2e/image.json
+          docker run --detach --name greptimedb \
+            --publish 127.0.0.1:4003:4003 \
+            greptime/greptimedb:v1.4.0-nightly-20261116 standalone start \
+            --postgres-addr 0.0.0.0:4003
+      - name: Build custom Collector with local exporter
+        run: make collector
+      - name: Ingest all signals through COPY and verify with psql
+        run: python3 tests/e2e.py
+      - name: Capture GreptimeDB logs
+        if: always()
+        run: |
+          mkdir -p _build/e2e
+          docker logs greptimedb > _build/e2e/greptimedb.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-logs
+          path: _build/e2e/
+      - name: Stop GreptimeDB
+        if: always()
+        run: docker rm --force greptimedb || true
