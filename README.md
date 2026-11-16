@@ -204,7 +204,9 @@ The Linux `integration` job pulls the pinned
 custom Collector from `builder-config.yaml` (using
 this checkout's exporter), and runs `tests/e2e.py`. The test sends one metric,
 span, and log through the example Collector's OTLP/HTTP receiver. All three
-pipelines use the configured PostgreSQL COPY commands. It then polls with
+pipelines use the configured PostgreSQL COPY commands. The example configuration
+uses the `table_name` WITH option for logs/traces because this pinned nightly does
+not yet support SQL destination tables in COPY statements. It then polls with
 `psql`, asserting one row per destination and checking the stored payloads.
 Collector/server logs, queried rows, and the resolved image metadata are uploaded
 as the `integration-logs` artifact, including on failure.
