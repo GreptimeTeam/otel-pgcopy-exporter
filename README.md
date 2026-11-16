@@ -24,6 +24,45 @@ by [GreptimeDB PR #10449](https://github.com/GreptimeTeam/greptimedb/pull/10449)
 For a server that supports only table-less OTLP COPY, put the destination in the
 `table_name` WITH option instead.
 
+## Background: extensible COPY and a possible PostgreSQL future
+
+This exporter separates the transport from the ingestion format: PostgreSQL's
+standard COPY protocol carries an OTLP protobuf request, while the server decodes
+it and maps telemetry to storage. GreptimeDB implements that combination today,
+so the exporter can use an ordinary PostgreSQL driver without converting OTLP
+into PostgreSQL's row-oriented text, CSV, or binary formats on the client.
+
+Upstream PostgreSQL is exploring a related building block in the
+[“Make COPY format extendable” discussion](https://www.postgresql.org/message-id/flat/20261110121106.55499-1-joaovictor.rito%40gmail.com).
+Started in December 2023, the proposal aims to let server-side extensions provide
+formats such as Arrow, Parquet, and JSON rather than adding every format to core.
+As of the thread's latest reply on **November 14, 2026**:
+
+- **The internal groundwork has landed.** The COPY TO/FROM callback refactoring
+  was committed in February 2025 and is present in PostgreSQL 18. It does not, by
+  itself, allow extensions to register new formats.
+- **Custom-format registration is still proposed, not merged.** The latest design
+  favors C-level registration by loaded extensions, extension-owned state, and
+  option-validation callbacks, with minimal disruption to built-in formats.
+- **Real formats have been demonstrated, but the API is unfinished.** Reviewers
+  tested NDJSON round trips with additional I/O exports. Outstanding work includes
+  those exports, option/error-handling contracts, documentation, tests, and a
+  rebase. The thread announces no final acceptance or release target.
+
+If this API lands, an **OTLP format extension for upstream PostgreSQL** could be a
+future application: an unmodified PostgreSQL server with that extension installed
+could potentially accept OTLP through COPY. This would not mean OTLP support in
+bare PostgreSQL, and the proposal does not implement an OTLP decoder or telemetry
+schema. Such an extension would still need to define protobuf decoding, mapping
+metrics/spans/logs to rows, supported options, and error handling.
+
+Reusing this exporter would also require a compatible payload contract: one raw
+OTLP request per COPY operation, with the signal selected by the configured SQL.
+GreptimeDB-specific SQL and pipeline options would not automatically carry over.
+**This is a possible future direction, not current PostgreSQL compatibility or a
+committed roadmap.** Today, this exporter requires the server support described
+above.
+
 ## Quick start with Nix
 
 The pinned `flake.lock` provides Go and development tools on Linux and macOS:
