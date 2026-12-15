@@ -6,7 +6,7 @@
 | --- | --- |
 | Component type | `pgcopy` |
 | Pipelines | `metrics`, `traces`, `logs` |
-| Stability | alpha (development) |
+| Stability | alpha |
 | Go module | `github.com/GreptimeTeam/pgcopyexporter` |
 | Built against | OpenTelemetry Collector **v0.165.0** / **v1.71.0** |
 | Compatible with | GreptimeDB **1.4** and above |
@@ -29,7 +29,7 @@
 
 ### 1. Build a Collector that includes the exporter
 
-To try it quickly, build the bundled example distribution from a checkout of this repository:
+Every [release](https://github.com/GreptimeTeam/otel-pgcopy-exporter/releases) ships prebuilt `otelcol-pgcopy` binaries for Linux and macOS (`amd64` and `arm64`) with SHA256 checksums, built from the bundled manifest. To build it yourself from a checkout of this repository:
 
 ```sh
 make collector        # → ./_build/otelcol-pgcopy
@@ -250,6 +250,8 @@ GREPTIMEDB_PG_DSN='postgres://localhost:4003/public?sslmode=disable' python3 tes
 **CI** (`.github/workflows/ci.yaml`) runs `make check` and `make validate` on Linux and macOS. On Linux it also starts a pinned GreptimeDB `1.4.0-beta.1` container — the oldest release the exporter supports — builds the Collector, runs the e2e test against it, and uploads Collector and server logs as an artifact.
 
 **Upgrading Collector versions.** Keep `go.mod`, the module versions in `builder-config.yaml`, and `OCB_VERSION` in the `Makefile` on the same Collector release. `_build/` holds generated distribution sources and binaries and is not committed.
+
+**Releasing.** A release is a `vX.Y.Z` tag on `main` (`git tag -sa vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`). It needs a `## vX.Y.Z` section in [`CHANGELOG.md`](CHANGELOG.md) — the [release workflow](.github/workflows/release.yaml) refuses to publish without one. Pushing the tag runs CI on the tagged commit and the release workflow, which builds `otelcol-pgcopy` for each platform (`make release VERSION=X.Y.Z`), publishes the binaries with checksums and auto-generated notes to the GitHub Release, and updates the exporter version quoted in this README. Collector version bumps are separate PRs, not part of a release.
 
 ## License
 

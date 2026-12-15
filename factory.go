@@ -17,9 +17,9 @@ var Type = component.MustNewType("pgcopy")
 // traces and logs over PostgreSQL COPY FROM STDIN.
 func NewFactory() exporter.Factory {
 	return exporter.NewFactory(Type, createDefaultConfig,
-		exporter.WithMetrics(createMetrics, component.StabilityLevelDevelopment),
-		exporter.WithTraces(createTraces, component.StabilityLevelDevelopment),
-		exporter.WithLogs(createLogs, component.StabilityLevelDevelopment),
+		exporter.WithMetrics(createMetrics, component.StabilityLevelAlpha),
+		exporter.WithTraces(createTraces, component.StabilityLevelAlpha),
+		exporter.WithLogs(createLogs, component.StabilityLevelAlpha),
 	)
 }
 
