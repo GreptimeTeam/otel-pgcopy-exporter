@@ -25,6 +25,10 @@ jobs:
     timeout-minutes: 20
     env:
       GREPTIMEDB_PG_DSN: postgres://localhost:4003/public?sslmode=disable
+      # GreptimeDB release the integration job runs against. This is the oldest
+      # release the exporter supports (GreptimeDB 1.4, see README.md), so a
+      # passing job confirms the documented compatibility floor.
+      GREPTIMEDB_IMAGE: greptime/greptimedb:v1.4.0-beta.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -35,14 +39,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Start pinned GreptimeDB nightly
+      - name: Start pinned GreptimeDB
         run: |
           mkdir -p _build/e2e
-          docker pull greptime/greptimedb:v1.4.0-nightly-20261116
-          docker image inspect greptime/greptimedb:v1.4.0-nightly-20261116 > _build/e2e/image.json
+          docker pull "$GREPTIMEDB_IMAGE"
+          docker image inspect "$GREPTIMEDB_IMAGE" > _build/e2e/image.json
           docker run --detach --name greptimedb \
             --publish 127.0.0.1:4003:4003 \
-            greptime/greptimedb:v1.4.0-nightly-20261116 standalone start \
+            "$GREPTIMEDB_IMAGE" standalone start \
             --postgres-addr 0.0.0.0:4003
       - name: Build custom Collector with local exporter
         run: make collector

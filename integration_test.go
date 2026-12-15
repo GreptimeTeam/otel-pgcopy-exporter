@@ -21,8 +21,10 @@ import (
 	"go.opentelemetry.io/collector/pdata/pcommon"
 )
 
-// TestGreptimeDB requires a server with FORMAT otlp and logs/traces COPY targets
-// enabled. It writes three unique tables and checks rows via SQL before cleanup.
+// TestGreptimeDB runs against a GreptimeDB with FORMAT otlp support (1.4 and
+// above, including the 1.4.0-beta.1 release CI pins). It writes metrics, traces, and
+// logs to three unique tables, naming the traces and logs tables in the COPY statement
+// itself, and checks rows via SQL before cleanup.
 func TestGreptimeDB(t *testing.T) {
 	dsn := os.Getenv("GREPTIMEDB_PG_DSN")
 	if dsn == "" {
@@ -32,7 +34,10 @@ func TestGreptimeDB(t *testing.T) {
 	defer cancel()
 	pc, err := pgx.ParseConfig(dsn)
 	require.NoError(t, err)
-	pc.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	// Unnamed prepared statements over the extended protocol: no statement cache, and
+	// unlike pgx's simple protocol it does not require the server to advertise
+	// standard_conforming_strings=on, which GreptimeDB 1.4.0-beta.1 does not send.
+	pc.DefaultQueryExecMode = pgx.QueryExecModeExec
 	conn, err := pgx.ConnectConfig(ctx, pc)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, conn.Close(context.Background())) })
