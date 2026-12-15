@@ -9,6 +9,7 @@
 | Stability | alpha (development) |
 | Go module | `github.com/GreptimeTeam/pgcopyexporter` |
 | Built against | OpenTelemetry Collector **v0.165.0** / **v1.71.0** |
+| Compatible with | GreptimeDB **1.4** and above |
 | License | Apache-2.0 |
 
 `pgcopy` is a third-party component: it is not part of the upstream Collector or Contrib distributions. Build it into your own Collector with the [OpenTelemetry Collector Builder (OCB)](https://github.com/open-telemetry/opentelemetry-collector/tree/main/cmd/builder) — a ready-made manifest is included.
@@ -21,7 +22,7 @@
 
 ## Requirements
 
-- **GreptimeDB with OTLP `COPY` support.** `FORMAT otlp` is a GreptimeDB extension of PostgreSQL's `COPY`; the exporter does **not** work with a stock PostgreSQL server. Check the [GreptimeDB release notes](https://github.com/GreptimeTeam/greptimedb/releases) for a release that includes it.
+- **GreptimeDB 1.4 or newer.** `FORMAT otlp` is a GreptimeDB extension of PostgreSQL's `COPY`; the exporter does **not** work with a stock PostgreSQL server or with earlier GreptimeDB releases. See the [GreptimeDB release notes](https://github.com/GreptimeTeam/greptimedb/releases).
 - **A Collector build containing the exporter** (see below). Building one requires Go 1.26 or newer, or the Nix dev shell in this repository.
 
 ## Getting started
@@ -228,9 +229,12 @@ Without Nix, install Go 1.26+, `golangci-lint`, and `make` yourself. Dependencie
 
 **Tests.** `make check` needs no external services. It covers configuration validation and secret-safe errors, protobuf payloads for all three signals, size limits, and raw `COPY` exchanges over a real pgx connection against an in-process wire backend (multi-message payloads, connection reuse, retries, permanent errors, cancellation).
 
-**Live tests** need a GreptimeDB with OTLP `COPY` support listening on port `4003`:
+**Live tests** need a GreptimeDB 1.4 or newer listening on port `4003` — for example, the release CI runs against:
 
 ```sh
+docker run --rm --name greptimedb --publish 127.0.0.1:4003:4003 \
+  greptime/greptimedb:v1.4.0-beta.1 standalone start --postgres-addr 0.0.0.0:4003
+
 # Go integration test: writes unique tables, verifies them, then drops them.
 GREPTIMEDB_PG_DSN='postgres://localhost:4003/public?sslmode=disable' \
   nix develop -c go test -tags=integration -run TestGreptimeDB -v ./...
@@ -241,9 +245,9 @@ make collector
 GREPTIMEDB_PG_DSN='postgres://localhost:4003/public?sslmode=disable' python3 tests/e2e.py
 ```
 
-`tests/e2e.py` needs Python 3 and `psql`, and expects port 4318 to be free. It leaves its tables (`pgcopy_e2e_gauge`, `otel_traces`, `otel_logs`) in place for inspection and writes Collector logs and queried rows to `_build/e2e/`, so run it against a disposable database.
+`tests/e2e.py` needs Python 3 and `psql`, and expects ports 4318 and 8888 (the Collector's own telemetry endpoint) to be free. It leaves its tables (`pgcopy_e2e_gauge`, `otel_traces`, `otel_logs`) in place for inspection and writes Collector logs and queried rows to `_build/e2e/`, so run it against a disposable database.
 
-**CI** (`.github/workflows/ci.yaml`) runs `make check` and `make validate` on Linux and macOS. On Linux it also pulls a pinned GreptimeDB nightly, builds the Collector, runs the e2e test, and uploads Collector and server logs as an artifact. The example configuration uses `table_name` for traces and logs because that nightly predates SQL destination tables in OTLP `COPY`.
+**CI** (`.github/workflows/ci.yaml`) runs `make check` and `make validate` on Linux and macOS. On Linux it also starts a pinned GreptimeDB `1.4.0-beta.1` container — the oldest release the exporter supports — builds the Collector, runs the e2e test against it, and uploads Collector and server logs as an artifact.
 
 **Upgrading Collector versions.** Keep `go.mod`, the module versions in `builder-config.yaml`, and `OCB_VERSION` in the `Makefile` on the same Collector release. `_build/` holds generated distribution sources and binaries and is not committed.
 

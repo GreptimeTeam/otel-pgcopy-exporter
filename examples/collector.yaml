@@ -24,8 +24,8 @@ exporters:
     max_payload_bytes: 67108864
     metrics:
       copy_sql: "COPY FROM STDIN WITH (FORMAT otlp, signal 'metrics')"
-    # Use table_name for compatibility with the pinned CI nightly, which does
-    # not yet support SQL destination tables in OTLP COPY statements.
+    # GreptimeDB 1.4 accepts the traces/logs table either here (table_name) or in
+    # the SQL itself: COPY otel_traces FROM STDIN WITH (FORMAT otlp, signal 'traces', ...).
     traces:
       copy_sql: "COPY FROM STDIN WITH (FORMAT otlp, signal 'traces', table_name 'otel_traces', pipeline_name 'greptime_trace_v2')"
     logs:
