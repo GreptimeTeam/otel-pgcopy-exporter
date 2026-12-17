@@ -105,6 +105,28 @@ func TestSignalPayloads(t *testing.T) {
 	require.Equal(t, 3, r.calls)
 }
 
+func TestSendRejectsBeforeCopy(t *testing.T) {
+	cfg := validConfig()
+	r := &recordingTransport{}
+	e := &copyExporter{cfg: cfg, transport: r}
+	failure := errors.New("invalid protobuf")
+	calls := 0
+	marshal := func() ([]byte, error) {
+		calls++
+		return nil, failure
+	}
+
+	err := e.send(t.Context(), "logs", cfg.Logs, cfg.MaxPayloadBytes+1, marshal)
+	require.True(t, consumererror.IsPermanent(err))
+	require.Zero(t, calls)
+
+	err = e.send(t.Context(), "logs", cfg.Logs, cfg.MaxPayloadBytes, marshal)
+	require.True(t, consumererror.IsPermanent(err))
+	require.ErrorIs(t, err, failure)
+	require.Equal(t, 1, calls)
+	require.Zero(t, r.calls)
+}
+
 func TestEmptyAndOversizedSignals(t *testing.T) {
 	r := &recordingTransport{}
 	cfg := validConfig()

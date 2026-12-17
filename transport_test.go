@@ -196,7 +196,7 @@ func TestFactoryWireSignals(t *testing.T) {
 }
 
 func TestQueueAndRetries(t *testing.T) {
-	for _, code := range []string{"40001", "42501"} {
+	for _, code := range []string{"40001", "55000", "42501"} {
 		t.Run(code, func(t *testing.T) {
 			var attempts atomic.Int32
 			dsn, records := startCopyServer(t, func(copyRecord) string {
@@ -215,7 +215,7 @@ func TestQueueAndRetries(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, exp.Start(context.Background(), componenttest.NewNopHost()))
 			err = exp.ConsumeLogs(context.Background(), sampleLogs())
-			if code == "40001" {
+			if code == "40001" || code == "55000" {
 				require.NoError(t, err)
 				require.EqualValues(t, 2, attempts.Load())
 				first, second := awaitRecord(t, records), awaitRecord(t, records)
@@ -250,11 +250,11 @@ func TestCopyDeadline(t *testing.T) {
 }
 
 func TestClassifyErrors(t *testing.T) {
-	for _, code := range []string{"08006", "40001", "53300", "54000", "58030", "XX000", "55P03", "57014", "57P01", "57P02", "57P03"} {
+	for _, code := range []string{"08006", "40001", "53300", "54000", "58030", "XX000", "55000", "55P03", "57014", "57P01", "57P02", "57P03"} {
 		err := classifyError(fmt.Errorf("wrapped: %w", &pgconn.PgError{Code: code}))
 		require.False(t, consumererror.IsPermanent(err), code)
 	}
-	for _, code := range []string{"22000", "22P04", "28P01", "42501", "42P01", "42601", "0A000", "54011", ""} {
+	for _, code := range []string{"22000", "22P04", "28P01", "42501", "42P01", "42601", "0A000", "54011", "55006", "57P04", ""} {
 		err := classifyError(&pgconn.PgError{Code: code})
 		require.True(t, consumererror.IsPermanent(err), code)
 	}

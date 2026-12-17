@@ -82,6 +82,19 @@ func TestInvalidDSNDoesNotLeakCredentials(t *testing.T) {
 	require.False(t, strings.Contains(err.Error(), "do-not-leak"))
 }
 
+func TestPoolHealthCheckPeriod(t *testing.T) {
+	for _, period := range []string{"0s", "-1s"} {
+		t.Run(period, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.ConnectionString += configopaque.String("&pool_health_check_period=" + period)
+			require.EqualError(t, cfg.Validate(), "pool_health_check_period must be positive")
+		})
+	}
+	cfg := validConfig()
+	cfg.ConnectionString += "&pool_health_check_period=5s"
+	require.NoError(t, cfg.Validate())
+}
+
 func TestPoolConfig(t *testing.T) {
 	cfg := validConfig()
 	cfg.ConnectionString += "&pool_min_conns=2&pool_min_idle_conns=2"
