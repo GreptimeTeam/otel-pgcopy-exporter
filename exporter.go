@@ -19,11 +19,16 @@ type copyExporter struct {
 	transport copyTransport
 }
 
-func (e *copyExporter) checkSize(size int) error {
+// Defer marshaling until the size check passes to avoid allocating oversized payloads.
+func (e *copyExporter) send(ctx context.Context, signal string, cfg SignalConfig, size int, marshal func() ([]byte, error)) error {
 	if size > e.cfg.MaxPayloadBytes {
 		return consumererror.NewPermanent(fmt.Errorf("OTLP payload is %d bytes, exceeding max_payload_bytes (%d); reduce the Collector batch size", size, e.cfg.MaxPayloadBytes))
 	}
-	return nil
+	payload, err := marshal()
+	if err != nil {
+		return consumererror.NewPermanent(fmt.Errorf("marshal OTLP %s: %w", signal, err))
+	}
+	return e.transport.copy(ctx, cfg.CopySQL, payload)
 }
 
 func (e *copyExporter) pushMetrics(ctx context.Context, data pmetric.Metrics) error {
@@ -31,14 +36,9 @@ func (e *copyExporter) pushMetrics(ctx context.Context, data pmetric.Metrics) er
 		return nil
 	}
 	marshaler := &pmetric.ProtoMarshaler{}
-	if err := e.checkSize(marshaler.MetricsSize(data)); err != nil {
-		return err
-	}
-	payload, err := marshaler.MarshalMetrics(data)
-	if err != nil {
-		return consumererror.NewPermanent(fmt.Errorf("marshal OTLP metrics: %w", err))
-	}
-	return e.transport.copy(ctx, e.cfg.Metrics.CopySQL, payload)
+	return e.send(ctx, "metrics", e.cfg.Metrics, marshaler.MetricsSize(data), func() ([]byte, error) {
+		return marshaler.MarshalMetrics(data)
+	})
 }
 
 func (e *copyExporter) pushTraces(ctx context.Context, data ptrace.Traces) error {
@@ -46,14 +46,9 @@ func (e *copyExporter) pushTraces(ctx context.Context, data ptrace.Traces) error
 		return nil
 	}
 	marshaler := &ptrace.ProtoMarshaler{}
-	if err := e.checkSize(marshaler.TracesSize(data)); err != nil {
-		return err
-	}
-	payload, err := marshaler.MarshalTraces(data)
-	if err != nil {
-		return consumererror.NewPermanent(fmt.Errorf("marshal OTLP traces: %w", err))
-	}
-	return e.transport.copy(ctx, e.cfg.Traces.CopySQL, payload)
+	return e.send(ctx, "traces", e.cfg.Traces, marshaler.TracesSize(data), func() ([]byte, error) {
+		return marshaler.MarshalTraces(data)
+	})
 }
 
 func (e *copyExporter) pushLogs(ctx context.Context, data plog.Logs) error {
@@ -61,12 +56,7 @@ func (e *copyExporter) pushLogs(ctx context.Context, data plog.Logs) error {
 		return nil
 	}
 	marshaler := &plog.ProtoMarshaler{}
-	if err := e.checkSize(marshaler.LogsSize(data)); err != nil {
-		return err
-	}
-	payload, err := marshaler.MarshalLogs(data)
-	if err != nil {
-		return consumererror.NewPermanent(fmt.Errorf("marshal OTLP logs: %w", err))
-	}
-	return e.transport.copy(ctx, e.cfg.Logs.CopySQL, payload)
+	return e.send(ctx, "logs", e.cfg.Logs, marshaler.LogsSize(data), func() ([]byte, error) {
+		return marshaler.MarshalLogs(data)
+	})
 }

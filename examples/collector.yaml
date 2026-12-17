@@ -34,7 +34,7 @@ exporters:
       enabled: true
       num_consumers: 4
       sizer: bytes
-      queue_size: 33554432
+      queue_size: 67108864  # Allow one max_payload_bytes request per empty queue.
     retry_on_failure:
       enabled: true
       initial_interval: 5s

@@ -1,4 +1,4 @@
-module github.com/GreptimeTeam/pgcopyexporter
+module github.com/GreptimeTeam/otel-pgcopy-exporter
 
 go 1.26.0
 

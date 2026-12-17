@@ -7,7 +7,7 @@
 | Component type | `pgcopy` |
 | Pipelines | `metrics`, `traces`, `logs` |
 | Stability | alpha |
-| Go module | `github.com/GreptimeTeam/pgcopyexporter` |
+| Go module | `github.com/GreptimeTeam/otel-pgcopy-exporter` |
 | Built against | OpenTelemetry Collector **v0.165.0** / **v1.71.0** |
 | Compatible with | GreptimeDB **1.4** and above |
 | License | Apache-2.0 |
@@ -40,8 +40,11 @@ To add the exporter to your own distribution, add it to your OCB manifest
 
 ```yaml
 exporters:
-  - gomod: github.com/GreptimeTeam/pgcopyexporter v0.1.0   # use the latest release tag
+  - gomod: github.com/GreptimeTeam/otel-pgcopy-exporter v0.1.1
+    name: pgcopyexporter
 ```
+
+Use `v0.1.1` or a later published tag. The `v0.1.0` tag declares a different module path and cannot be imported directly. If no compatible tag is available, use `v0.0.0` and add `path: /absolute/path/to/otel-pgcopy-exporter` alongside `name` to build from this checkout. Keep `name` explicit because the repository name contains hyphens and is not a valid Go identifier.
 
 ```sh
 go run go.opentelemetry.io/collector/cmd/builder@v0.165.0 --config=builder-config.yaml
@@ -127,7 +130,7 @@ exporters:
       enabled: true
       num_consumers: 4
       sizer: bytes
-      queue_size: 33554432
+      queue_size: 67108864
     retry_on_failure:
       enabled: true
       initial_interval: 5s
@@ -183,17 +186,21 @@ export GREPTIMEDB_PG_DSN='postgres://ingest:password@db.example.com:4003/public?
 
 - Add `sslcert` and `sslkey` when the server requires client certificates.
 - URI-encode special characters in usernames and passwords, or use a libpq-style `key=value` DSN.
-- A malformed `connection_string` fails validation at startup with a generic message. The parser's own error is deliberately never logged because it contains the DSN.
+- A malformed `connection_string` fails validation at startup with a generic message. The parser's own error is deliberately never logged because it contains the DSN. If set, `pool_health_check_period` must be positive.
 
 ## Delivery semantics and limits
 
 **At-least-once delivery.** Requests are queued in memory and retried on transient errors. If GreptimeDB commits a batch but the acknowledgement is lost, the retry writes the batch again, so consumers should tolerate occasional duplicates. Queued data is lost when the Collector restarts; to persist the queue, add a `file_storage` extension to the build and set `sending_queue.storage`.
 
-**What is retried.** Connection failures and timeouts, plus SQLSTATE classes `08` (connection exception), `40` (transaction rollback), `53` (insufficient resources), `57` (operator intervention), `58` (system error), `XX` (internal error), and GreptimeDB's rate-limiting code `54000`.
+**What is retried.** Transport failures and timeouts are retryable. For PostgreSQL server errors, the exporter retries only these SQLSTATEs:
+
+- All codes in classes `08` (connection exception), `40` (transaction rollback), `53` (insufficient resources), `58` (system error), and `XX` (internal error, including GreptimeDB storage unavailability).
+- `54000` (GreptimeDB rate limiting), `55000` (region not ready, region busy, or table unavailable), and `55P03` (lock unavailable).
+- `57014` (query canceled), `57P01` (admin shutdown), `57P02` (crash shutdown), and `57P03` (cannot connect now).
 
 **What is dropped.** Everything else is permanent: invalid or unsupported `copy_sql`, malformed payloads, authentication failures (`28`), permission errors (`42501`), and so on. Permanent failures — and transient failures that outlast `max_elapsed_time` — cause the affected request to be dropped and an error to be logged. Dropping is deliberate: one bad statement should not block the pipeline forever.
 
-**Backpressure.** With the default `block_on_overflow: false`, a full queue rejects new requests with a retryable error. Set `block_on_overflow: true` to make the pipeline wait for space instead.
+**Backpressure.** With the default `block_on_overflow: false`, a full queue rejects new requests with a retryable error. Set `block_on_overflow: true` to make the pipeline wait for space instead. With `sizer: bytes`, keep `queue_size` at least as large as `max_payload_bytes` to admit a maximum-sized request into an empty queue. A request larger than the in-memory queue capacity is rejected even when blocking is enabled.
 
 **Partial success is not reported.** GreptimeDB returns only a `COPY <rows>` tag, with no per-record detail like OTLP/HTTP's `partialSuccess`. The row count may legitimately differ from the number of input records (log pipelines can filter or expand records; metrics may be partially accepted), so every successful `COPY` is treated as full success and never retried on a count mismatch.
 

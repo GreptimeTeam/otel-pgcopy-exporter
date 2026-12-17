@@ -24,10 +24,7 @@ func NewFactory() exporter.Factory {
 }
 
 func newExporter(cfg *Config) (*copyExporter, error) {
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-	poolConfig, err := parsePoolConfig(cfg)
+	poolConfig, err := cfg.validateAndParsePoolConfig()
 	if err != nil {
 		return nil, err
 	}

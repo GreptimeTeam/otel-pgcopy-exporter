@@ -36,6 +36,10 @@ func parsePoolConfig(cfg *Config) (*pgxpool.Config, error) {
 		// through Collector config errors or logs, including wrapped errors.
 		return nil, errors.New("invalid connection_string: expected a PostgreSQL URI or libpq connection string")
 	}
+	// pgxpool accepts non-positive durations but passes this one to time.NewTicker.
+	if poolConfig.HealthCheckPeriod <= 0 {
+		return nil, errors.New("pool_health_check_period must be positive")
+	}
 	poolConfig.MaxConns = cfg.MaxConnections
 	// Connections are lazy, so temporary database outages at Collector startup
 	// are handled by the normal export retry policy.
@@ -95,9 +99,9 @@ func classifyError(err error) error {
 		}
 	}
 	switch pgErr.Code {
-	// GreptimeDB maps rate limiting to 54000 and storage unavailability to
-	// XX000, so both must remain retryable despite their broad SQLSTATEs.
-	case "54000", "55P03", "57014", "57P01", "57P02", "57P03":
+	// GreptimeDB maps rate limiting to 54000 and RegionNotReady, RegionBusy
+	// and TableUnavailable to 55000. Other class 54/55 errors may be permanent.
+	case "54000", "55000", "55P03", "57014", "57P01", "57P02", "57P03":
 		return err
 	default:
 		return consumererror.NewPermanent(err)

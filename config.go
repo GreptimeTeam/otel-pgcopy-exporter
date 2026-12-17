@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/config/configopaque"
 	"go.opentelemetry.io/collector/config/configoptional"
@@ -59,14 +60,19 @@ func createDefaultConfig() component.Config {
 
 // Validate checks local configuration without opening a database connection.
 func (cfg *Config) Validate() error {
+	_, err := cfg.validateAndParsePoolConfig()
+	return err
+}
+
+func (cfg *Config) validateAndParsePoolConfig() (*pgxpool.Config, error) {
 	if strings.TrimSpace(string(cfg.ConnectionString)) == "" {
-		return errors.New("connection_string is required")
+		return nil, errors.New("connection_string is required")
 	}
 	if cfg.MaxConnections <= 0 {
-		return errors.New("max_connections must be positive")
+		return nil, errors.New("max_connections must be positive")
 	}
 	if cfg.MaxPayloadBytes <= 0 {
-		return errors.New("max_payload_bytes must be positive")
+		return nil, errors.New("max_payload_bytes must be positive")
 	}
 	for _, signal := range []struct {
 		name   string
@@ -75,20 +81,19 @@ func (cfg *Config) Validate() error {
 		{"metrics", cfg.Metrics}, {"traces", cfg.Traces}, {"logs", cfg.Logs},
 	} {
 		if strings.TrimSpace(signal.config.CopySQL) == "" || strings.ContainsRune(signal.config.CopySQL, '\x00') {
-			return fmt.Errorf("%s.copy_sql must be nonempty and contain no NUL bytes", signal.name)
+			return nil, fmt.Errorf("%s.copy_sql must be nonempty and contain no NUL bytes", signal.name)
 		}
 	}
 	if err := cfg.TimeoutConfig.Validate(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := cfg.RetryConfig.Validate(); err != nil {
-		return err
+		return nil, err
 	}
 	if cfg.QueueConfig.HasValue() {
 		if err := cfg.QueueConfig.Get().Validate(); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	_, err := parsePoolConfig(cfg)
-	return err
+	return parsePoolConfig(cfg)
 }
