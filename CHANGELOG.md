@@ -6,14 +6,20 @@ pull requests that made each change.
 
 ## Unreleased
 
+## v0.1.1
+
+Bug-fix release. This is the first tag that declares the repository's module path,
+`github.com/GreptimeTeam/otel-pgcopy-exporter`, and can therefore be imported by the
+Collector Builder; the `v0.1.0` tag declares a different path and cannot be imported.
+
 ### 🐞 Bug fixes 🐞
 
 - Align the Go module path with `github.com/GreptimeTeam/otel-pgcopy-exporter` and set
-  `name: pgcopyexporter` in the Collector Builder manifest.
-- Retry GreptimeDB SQLSTATE `55000` when a region is busy or not ready, or a table is unavailable.
-- Reject non-positive `pool_health_check_period` values before they can crash the Collector.
+  `name: pgcopyexporter` in the Collector Builder manifest. (#4)
+- Retry GreptimeDB SQLSTATE `55000` when a region is busy or not ready, or a table is unavailable. (#4)
+- Reject non-positive `pool_health_check_period` values before they can crash the Collector. (#4)
 - Increase the example byte queue to 64 MiB per signal to match the payload limit and document
-  the exact SQLSTATE retry policy.
+  the exact SQLSTATE retry policy. (#4)
 
 ## v0.1.0
 
